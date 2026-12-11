@@ -46,6 +46,7 @@ lock = threading.RLock()
 players = {}        # id -> sweater; keys starting with "_" stay on the server
 subscribers = set() # one queue per open browser tab
 state = {'round': None, 'starting': False, 'next_id': 1, 'last_start': None}
+winners = []       # one entry per round, newest last; an entry only counts once its round has finished playing
 
 
 def now_ms():
@@ -65,6 +66,12 @@ def broadcast(msg):
                 q.put_nowait(data)
             except queue.Full:  # a tab that stopped listening; it will reconnect and get the full board again
                 subscribers.discard(q)
+
+
+def forget_unfinished():
+    """A round that is cut short (cleared or restarted before the yarn finished) has no winner."""
+    while winners and winners[-1]['at'] > now_ms():
+        winners.pop()
 
 
 def clamp(v, lo, hi):
@@ -270,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b'{}')
         except ValueError:
             return self.fail(400, 'Bad request')
-        action = {'/api/move': self.do_move, '/api/name': self.do_name, '/api/remove': self.do_remove, '/api/start': self.do_start, '/api/setup': self.do_setup}.get(url.path)
+        action = {'/api/move': self.do_move, '/api/name': self.do_name, '/api/remove': self.do_remove, '/api/start': self.do_start, '/api/setup': self.do_setup, '/api/clear': self.do_clear, '/api/winners': self.do_winners}.get(url.path)
         if not action:
             return self.fail(404, 'Not found')
         action(token, body)
@@ -373,6 +380,10 @@ class Handler(BaseHTTPRequestHandler):
                 state['starting'] = False
         with lock:
             rnd['startAt'] = now_ms() + int(COUNTDOWN * 1000) + 400
+            forget_unfinished()
+            champ = next(p for p in snapshot if p['id'] == rnd['winner'])
+            winners.append({'name': champ['name'], 'color': champ['color'], 'players': len(snapshot), 'at': rnd['startAt'] + int(rnd['end'] * 1000) + 1300})
+            del winners[:-50]
             state['round'], state['last_start'] = rnd, begin
             broadcast({'type': 'round', 'round': rnd})
         self.reply(200, {})
@@ -381,9 +392,34 @@ class Handler(BaseHTTPRequestHandler):
         if not self.is_host():
             return self.fail(403, 'Only the host can do that.')
         with lock:
+            forget_unfinished()
             state['round'] = None
             broadcast({'type': 'round', 'round': None})
         self.reply(200, {})
+
+    def do_clear(self, token, body):
+        if not self.is_host():
+            return self.fail(403, 'Only the host can clear the board.')
+        with lock:
+            if state['starting']:
+                return self.fail(409, 'A round is starting.')
+            for pid in list(players):
+                try:
+                    os.remove(os.path.join(UPLOADS, str(pid)))
+                except OSError:
+                    pass
+            players.clear()
+            forget_unfinished()
+            state['round'] = None
+            broadcast({'type': 'clear'})
+        self.reply(200, {})
+
+    def do_winners(self, token, body):
+        if not self.is_host():
+            return self.fail(403, 'Only the host can see the winners list.')
+        with lock:
+            done = [w for w in winners if w['at'] <= now_ms()]
+        self.reply(200, {'winners': done[::-1][:20]})
 
 
 class Server(ThreadingHTTPServer):

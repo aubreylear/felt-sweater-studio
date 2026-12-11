@@ -22,7 +22,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; ma
 #arena:fullscreen { background: var(--bg); display: grid; place-items: center; }
 #arena:fullscreen #board { width: min(100vw, 100vh * 16 / 9); border-radius: 0; border: 0; }
 #arena:fullscreen .hint { display: none; }
-#arena:fullscreen .actions label, #arena:fullscreen #sample { display: none; }
+#arena:fullscreen .actions label, #arena:fullscreen #sample, #arena:fullscreen #clear { display: none; }
 #arena:fullscreen .actions { position: fixed; bottom: 14px; left: 0; right: 0; margin: 0; opacity: 0; transition: opacity .2s; }
 #arena:fullscreen .actions:hover, #arena:fullscreen .actions:focus-within { opacity: 1; }
 
@@ -96,6 +96,12 @@ a { color: var(--accent); }
 #list button { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
 #list button:hover { background: var(--line); color: var(--ink); }
 #list em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
+#winnersBox { margin-top: 14px; padding-top: 12px; border-top: 2px dotted var(--line); }
+#winners { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 30vh; overflow-y: auto; }
+#winners li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+#winners i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(31 42 68 / .35); }
+#winners b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 6px; }
+#winners em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
 #list li.out input { text-decoration: line-through; color: var(--muted); }
 #list li.champ input, #list li.mine input { font-weight: 600; }
 #list input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }

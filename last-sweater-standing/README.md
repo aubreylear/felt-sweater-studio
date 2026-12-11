@@ -29,4 +29,4 @@ On Render's free plan the server sleeps when nobody is using it, so open the lin
 ## Who can do what
 
 - **Players** add one sweater each (uploading again swaps the picture), name it, drag it and remove it, until the round starts.
-- **The host** starts and stops rounds, can add extra sweaters (including plain sample ones), and can move, rename or remove anyone's.
+- **The host** starts rounds, can clear the whole board, sees a list of recent winners, can add extra sweaters (including plain sample ones), and can move, rename or remove anyone's.

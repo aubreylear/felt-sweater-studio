@@ -66,13 +66,14 @@ function connect() {
       const ids = new Set(m.players.map(p => p.id));
       all().forEach(p => { if (!ids.has(p.id)) drop(p); });
       m.players.forEach(d => upsert(d, false));
-      setRound(m.round); renderList();
+      setRound(m.round); renderList(); loadWinners();
     } else if (m.type === 'player') upsert(m.p);
     else if (m.type === 'move') {
       const p = players.get(m.id);
       if (p && p !== dragging && !p.sending) { p.x = m.x; p.y = m.y; place(p); }
     } else if (m.type === 'remove') { const p = players.get(m.id); if (p) { drop(p); renderList(); } }
     else if (m.type === 'round') setRound(m.round);
+    else if (m.type === 'clear') { all().forEach(drop); setRound(null); renderList(); }
     else if (m.type === 'viewers') { viewers = m.n; renderStatus(); }
   };
 }
@@ -249,7 +250,8 @@ function renderList() {
   const setup = phase === 'setup', full = players.size >= maxPlayers, hasMine = mine.size > 0 && !isHost;
   startBtn.disabled = setup && players.size < 2;
   startBtn.textContent = setup ? '🧶 Release the yarn' : 'Rematch';
-  startBtn.hidden = !setup && phase !== 'over'; // nothing to press while the yarn is in action
+  startBtn.hidden = !setup && phase !== 'over';
+  $('clear').hidden = startBtn.hidden; $('clear').disabled = !players.size; // nothing to press while the yarn is in action
   const blocked = !setup || (full && !hasMine);
   $('file').disabled = blocked; $('file').parentElement.classList.toggle('off', blocked); $('sample').disabled = blocked;
   $('fileLabel').textContent = isHost ? 'Add sweaters' : hasMine ? 'Replace my sweater' : 'Add my sweater';
@@ -267,6 +269,21 @@ function renderStatus() {
     : full ? `The board is full at ${maxPlayers} sweaters.`
     : 'Add your sweater, then drag it to your spot.';
   $('viewers').textContent = viewers > 1 ? `${viewers} people are here.` : '';
+}
+
+// The host's list of who won recent rounds, newest first. The server keeps it and only hands it to the host.
+async function loadWinners() {
+  if (!isHost) return;
+  const { winners } = await api('/api/winners').catch(() => ({ winners: null }));
+  if (!winners) return;
+  $('noWinners').hidden = winners.length > 0;
+  $('winners').replaceChildren(...winners.map(w => {
+    const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), info = document.createElement('em');
+    dot.style.background = w.color; name.textContent = w.name;
+    info.textContent = `${new Date(w.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · beat ${w.players - 1}`;
+    li.append(dot, name, info);
+    return li;
+  }));
 }
 
 /* ---------- the yarn ball ---------- */
@@ -352,7 +369,7 @@ function frame(now) {
   else if (phase !== 'over') {
     const champ = players.get(round.winner);
     if (champ) { $('winImg').src = champ.img.src; $('winName').textContent = champ.name; $('winner').hidden = false; }
-    setPhase('over');
+    setPhase('over'); setTimeout(loadWinners, 300);
   }
   if (phase === 'over' && !trail.length) { running = false; return; }
   requestAnimationFrame(frame);
@@ -365,6 +382,7 @@ startBtn.onclick = startRound;
 $('rematch').onclick = startRound;
 $('rearrange').onclick = openBoard;
 $('sample').onclick = addSample;
+$('clear').onclick = () => { if (confirm(`Remove all ${players.size} sweaters from the board for everyone? This cannot be undone.`)) api('/api/clear').catch(report); };
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : arena.requestFullscreen?.());
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
