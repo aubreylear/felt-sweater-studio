@@ -655,7 +655,7 @@ maker.addEventListener('input', () => {
 function fileName(kind, ext) {
   const slug = maker.value.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
   if (!slug) { maker.classList.add('missing'); makerNote.hidden = false; maker.focus(); return null; }
-  return `${slug}-${kind}.${ext}`;
+  return `${slug}${kind ? "-" + kind : ""}.${ext}`;
 }
 function saveBlob(blob, name) {
   const a = document.createElement('a');
@@ -729,7 +729,7 @@ function encodeGIF(w, h, frames) {
 
 // The sweater turns on the spot: front, squeeze to edge-on, open out as the back, and round again.
 async function downloadGIF() {
-  const name = fileName('sweater-spin', 'gif');
+  const name = fileName("", "gif");
   if (!name) return;
   const btn = document.getElementById('gif'), label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Making GIF…';
