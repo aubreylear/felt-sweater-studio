@@ -99,3 +99,11 @@ h2 { margin: 0 0 9px; font-family: var(--display); font-size: 17px; font-weight:
 }
 #flip { position: absolute; top: 10px; right: 10px; padding: 5px 14px; font-size: 15px; }
 @media print { #flip { display: none; } }
+.namer { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: center; margin-top: 14px; }
+.namer label { font-family: var(--display); font-size: 17px; letter-spacing: .3px; color: var(--accent); }
+.namer input { font: inherit; font-size: 16px; color: var(--ink); width: 220px; max-width: 100%; padding: 7px 14px; border: 2px solid var(--line); border-radius: 999px; background: var(--control); }
+.namer input.missing { border-color: #c8321f; }
+.namer-note { font-size: 13px; color: #b02a1a; }
+.namer + .actions { margin-top: 10px; }
+#printout .made { display: none; }
+@media print { .namer { display: none; } #printout .made { display: block; text-align: center; font-family: var(--display); font-size: 18px; margin: 0; } }

@@ -631,9 +631,8 @@ async function letterFontCSS() {
   return fontCSS;
 }
 
-// Front and back are drawn side by side in one image.
-async function download() {
-  const scale = 3;
+// Both sides as images, ready to draw on a canvas.
+async function sideImages(scale) {
   const hasLetters = [...S.stickers, ...S.backStickers].some(st => LETTERS[st.type]);
   const css = hasLetters ? await letterFontCSS() : '';
   const imgs = await Promise.all(['front', 'back'].map(side => new Promise((res, rej) => {
@@ -643,19 +642,124 @@ async function download() {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   })));
   if (hasLetters) await new Promise(r => setTimeout(r, 120)); // give the embedded font a moment to decode
+  return imgs;
+}
+// The maker's name goes into every saved file's name, so it's clear who made which sweater.
+const maker = document.getElementById('maker'), makerNote = document.getElementById('makerNote');
+try { maker.value = localStorage.getItem('sweaterMaker') || ''; } catch (e) {}
+maker.addEventListener('input', () => {
+  maker.classList.remove('missing'); makerNote.hidden = true;
+  try { localStorage.setItem('sweaterMaker', maker.value); } catch (e) {}
+});
+// Returns a file name like "aubrey-lear-sweater.png", or null (and points at the name box) if no name is entered.
+function fileName(kind, ext) {
+  const slug = maker.value.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  if (!slug) { maker.classList.add('missing'); makerNote.hidden = false; maker.focus(); return null; }
+  return `${slug}-${kind}.${ext}`;
+}
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// Front and back are drawn side by side in one image.
+async function download() {
+  const name = fileName(S.mode === 'outline' ? 'sweater-coloring-page' : 'sweater', 'png');
+  if (!name) return;
+  const scale = 3, imgs = await sideImages(scale);
   const c = document.createElement('canvas'); c.width = W * scale * 2; c.height = H * scale;
   imgs.forEach((img, i) => c.getContext('2d').drawImage(img, i * W * scale, 0, W * scale, H * scale));
-  c.toBlob(b => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
-    a.download = S.mode === 'outline' ? 'sweater-coloring-page.png' : 'felt-sweater.png';
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  c.toBlob(b => saveBlob(b, name));
+}
+
+/* ---------- spinning GIF ---------- */
+// A small GIF writer: one shared 256-color palette picked from the frames, then LZW-compressed frames that loop forever.
+function encodeGIF(w, h, frames) {
+  // palette: group colors into 32x32x32 buckets, keep the 256 busiest, and use each bucket's average color
+  const count = new Uint32Array(32768), sum = new Float64Array(32768 * 3);
+  const bucket = (d, i) => (d[i] >> 3 << 10) | (d[i + 1] >> 3 << 5) | (d[i + 2] >> 3);
+  frames.forEach(({ data }) => { for (let i = 0; i < data.length; i += 8) { const b = bucket(data, i); count[b]++; sum[b * 3] += data[i]; sum[b * 3 + 1] += data[i + 1]; sum[b * 3 + 2] += data[i + 2]; } });
+  const top = [...count.keys()].filter(b => count[b]).sort((a, b) => count[b] - count[a]).slice(0, 256);
+  const pal = top.map(b => [0, 1, 2].map(k => Math.round(sum[b * 3 + k] / count[b])));
+  while (pal.length < 256) pal.push([0, 0, 0]);
+  const lut = new Int16Array(32768).fill(-1);
+  top.forEach((b, i) => { lut[b] = i; });
+  const nearest = b => {
+    const r = (b >> 10 << 3) + 4, g = ((b >> 5) & 31) * 8 + 4, bl = (b & 31) * 8 + 4;
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < top.length; i++) { const p = pal[i], d = (p[0] - r) ** 2 + (p[1] - g) ** 2 + (p[2] - bl) ** 2; if (d < bd) { bd = d; best = i; } }
+    return lut[b] = best;
+  };
+
+  const out = [];
+  const u16 = n => out.push(n & 255, n >> 8);
+  out.push(...[...'GIF89a'].map(ch => ch.charCodeAt(0)));
+  u16(w); u16(h); out.push(0xF7, 0, 0);
+  pal.forEach(p => out.push(...p));
+  out.push(0x21, 0xFF, 11, ...[...'NETSCAPE2.0'].map(ch => ch.charCodeAt(0)), 3, 1, 0, 0, 0); // loop forever
+
+  frames.forEach(({ data, delay }) => {
+    out.push(0x21, 0xF9, 4, 0); u16(delay); out.push(0, 0);
+    out.push(0x2C); u16(0); u16(0); u16(w); u16(h); out.push(0, 8);
+    // LZW
+    const bytes = [];
+    let size = 9, next = 258, cur = 0, bits = 0, dict = new Map();
+    const emit = code => { cur |= code << bits; bits += size; while (bits >= 8) { bytes.push(cur & 255); cur >>>= 8; bits -= 8; } };
+    const index = i => { const b = bucket(data, i * 4), v = lut[b]; return v < 0 ? nearest(b) : v; };
+    emit(256);
+    let p = index(0);
+    for (let i = 1, n = w * h; i < n; i++) {
+      const k = index(i), key = (p << 8) | k, v = dict.get(key);
+      if (v !== undefined) { p = v; continue; }
+      emit(p);
+      if (next === 4096) { emit(256); size = 9; next = 258; dict = new Map(); }
+      else { if (next >= (1 << size)) size++; dict.set(key, next++); }
+      p = k;
+    }
+    emit(p); emit(257);
+    if (bits) bytes.push(cur & 255);
+    for (let i = 0; i < bytes.length; i += 255) { const chunk = bytes.slice(i, i + 255); out.push(chunk.length, ...chunk); }
+    out.push(0);
   });
+  out.push(0x3B);
+  return new Blob([new Uint8Array(out)], { type: 'image/gif' });
+}
+
+// The sweater turns on the spot: front, squeeze to edge-on, open out as the back, and round again.
+async function downloadGIF() {
+  const name = fileName('sweater-spin', 'gif');
+  if (!name) return;
+  const btn = document.getElementById('gif'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Making GIF…';
+  try {
+    const [front, back] = await sideImages(2);
+    await new Promise(r => setTimeout(r, 30)); // let the button repaint before the heavy work
+    const w = 450, h = 390, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true }), turn = [18, 36, 54, 72, 84], frames = [];
+    const shot = (img, deg, delay) => {
+      const sx = Math.cos(deg * Math.PI / 180);
+      ctx.fillStyle = S.mode === 'outline' ? '#ffffff' : '#fffdf8';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, (w - w * sx) / 2, 0, w * sx, h);
+      frames.push({ data: ctx.getImageData(0, 0, w, h).data, delay });
+    };
+    [[front, back], [back, front]].forEach(([a, b]) => {
+      shot(a, 0, 110);
+      turn.forEach(d => shot(a, d, 4));
+      [...turn].reverse().forEach(d => shot(b, d, 4));
+    });
+    saveBlob(encodeGIF(w, h, frames), name);
+  } finally { btn.disabled = false; btn.textContent = label; }
 }
 
 // Printing swaps the stage for a sheet with both sides; each copy gets its own ids so their clips and filters don't clash.
 const printout = document.getElementById('printout');
-window.addEventListener('beforeprint', () => { printout.innerHTML = buildSVG('front', 'F') + buildSVG('back', 'B'); });
+window.addEventListener('beforeprint', () => { printout.innerHTML = buildSVG('front', 'F') + buildSVG('back', 'B');
+  if (maker.value.trim()) { const p = document.createElement('p'); p.className = 'made'; p.textContent = 'Made by ' + maker.value.trim(); printout.append(p); }
+});
 window.addEventListener('afterprint', () => { printout.innerHTML = ''; });
 
 function flip() {
@@ -670,9 +774,11 @@ document.getElementById('rand').onclick = randomize;
 undoBtn.onclick = undo;
 document.getElementById('flip').onclick = flip;
 document.getElementById('dl').onclick = download;
+document.getElementById('gif').onclick = downloadGIF;
 document.getElementById('print').onclick = () => window.print();
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; render(); });
 document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return; // typing a name
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return;
   if (e.key === 'r') randomize();

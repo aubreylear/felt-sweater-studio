@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Sweater Standing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Protest+Riot&family=Rampart+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="player">
+<header>
+  <h1>Last Sweater Standing</h1>
+  <p>Place your sweaters, release the yarn, and hope it bounces somewhere else.</p>
+</header>
+<main>
+  <div id="arena">
+    <div id="board" aria-label="Game board">
+      <svg id="threads" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+        <g id="trail"></g>
+      </svg>
+      <div id="ball" hidden>
+        <svg viewBox="-50 -50 100 100">
+          <defs><clipPath id="ballClip"><circle r="47" /></clipPath></defs>
+          <path class="tail" d="M30 34 Q52 50 38 62 T58 78" />
+          <circle class="wool" r="47" />
+          <g clip-path="url(#ballClip)">
+            <path class="hi" d="M-44 -18 Q0 -40 44 -10 M-47 2 Q0 -22 47 10 M-44 22 Q0 0 42 30" />
+            <path class="lo" d="M-20 -44 Q-36 0 -10 46 M2 -48 Q-14 0 14 47 M24 -42 Q10 0 34 36" />
+          </g>
+          <circle class="rim" r="47" />
+        </svg>
+      </div>
+      <div id="empty" class="overlay">
+        <div>
+          <strong>Drop your sweater GIF here</strong>
+          <span>or use “Add my sweater” — then drag it to your spot</span>
+        </div>
+      </div>
+      <div id="count" class="overlay" hidden></div>
+      <div id="winner" class="overlay" hidden>
+        <div class="card">
+          <img id="winImg" alt="">
+          <h2 id="winName"></h2>
+          <p>is the last sweater standing</p>
+          <div class="row host-only">
+            <button id="rematch" class="btn primary">Rematch</button>
+            <button id="rearrange" class="btn">Rearrange</button>
+          </div>
+          <p class="player-only wait">Waiting for the host to start the next round…</p>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="start" class="btn primary host-only" disabled>🧶 Release the yarn</button>
+      <button id="open" class="btn host-only" hidden>Rearrange</button>
+      <label class="btn"><span id="fileLabel">Add my sweater</span><input id="file" type="file" accept="image/gif,image/*" hidden></label>
+      <button id="sample" class="btn" title="For anyone without a GIF yet">Use a sample sweater</button>
+      <button id="full" class="btn">Full screen</button>
+    </div>
+    <p class="hint">Every sweater the yarn ball touches unravels. Need a sweater? <a href="/studio/" target="_blank" rel="noopener">Make one in Sweater Endeavor</a> and use “Spinning GIF”.</p>
+    <p class="hint host-only">You are the host. Players join at <a id="joinLink"></a> <button id="copy" class="mini">Copy link</button></p>
+  </div>
+  <aside id="panel">
+    <h2>Players <span id="tally"></span></h2>
+    <ol id="list"></ol>
+    <p id="status" class="note" aria-live="polite">Connecting…</p>
+    <p id="viewers" class="note"></p>
+  </aside>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
