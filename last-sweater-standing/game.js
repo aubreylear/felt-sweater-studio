@@ -1,5 +1,5 @@
 /* Last Sweater Standing: a yarn ball bounces around the board like a screensaver logo and unravels every sweater it touches.
-   Everyone shares one board through server.py. Each player places their own sweater; the host (who opened the page with
+   Everyone in a game shares one board through server.py. The link's ?room=... picks the game; without it you get the start page, where anyone can start one. Each player places their own sweater; the host (who opened the page with
    ?host=...) releases the yarn. The server sends the whole round as a script and every browser plays it back on the same clock. */
 
 // The board is always 1600 x 900 in game units; CSS scales it to whatever size it is on screen.
@@ -13,7 +13,7 @@ const listEl = $('list'), statusEl = $('status'), startBtn = $('start');
 
 const players = new Map(); // id -> sweater, as the server describes it, plus its elements and how it is doing this round
 const mine = new Set();    // ids of the sweaters this browser added
-let isHost = false, maxPlayers = 60, viewers = 0, connected = false;
+let isHost = false, isMain = false, noRoom = '', maxPlayers = 60, viewers = 0, connected = false;
 let phase = 'setup';       // setup -> countdown -> playing -> ending -> over
 let round = null, leg = 0, outIdx = 0, running = false, lastFrame = 0;
 let clockOffset = -Infinity; // server clock minus this computer's clock
@@ -36,10 +36,13 @@ const token = (() => {
     return t;
   } catch { return fresh(); }
 })();
-const hostKey = new URLSearchParams(location.search).get('host') || '';
+const params = new URLSearchParams(location.search);
+const hostKey = params.get('host') || '';
+const room = (params.get('room') || '').trim().toLowerCase(); // which game this is; none means the start page
+const roomLink = (name, key) => location.origin + '/' + (name || key ? '?' + new URLSearchParams({ ...(name && { room: name }), ...(key && { host: key }) }) : '');
 
 async function api(path, body, type = 'application/json') {
-  const res = await fetch(path, { method: 'POST', headers: { 'X-Token': token, 'X-Host': hostKey, 'Content-Type': type }, body: type === 'application/json' ? JSON.stringify(body || {}) : body });
+  const res = await fetch(path, { method: 'POST', headers: { 'X-Token': token, 'X-Host': hostKey, 'X-Room': room, 'Content-Type': type }, body: type === 'application/json' ? JSON.stringify(body || {}) : body });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
   return data;
@@ -52,15 +55,21 @@ function flash(text) {
 const report = err => flash(err.message);
 
 function connect() {
-  const es = new EventSource(`/events?token=${encodeURIComponent(token)}&host=${encodeURIComponent(hostKey)}`);
+  const es = new EventSource('/events?' + new URLSearchParams({ token, host: hostKey, room }));
   es.onerror = () => { connected = false; renderStatus(); }; // the browser reconnects by itself
   es.onmessage = e => {
     const m = JSON.parse(e.data);
     // a message can only arrive late, never early, so the largest gap seen is the closest to the true clock difference
     clockOffset = Math.max(clockOffset, m.now - Date.now());
-    if (m.type === 'state') {
-      connected = true; isHost = m.host; maxPlayers = m.max;
-      document.body.className = isHost ? 'host' : 'player';
+    if (m.type === 'noroom') {
+      // this room is not open (yet, or any more): empty the board and look again shortly
+      es.close(); connected = false;
+      noRoom = m.closed ? 'This game has been closed.' : m.full ? 'Too many games are open right now. Try again a little later.' : 'This game is not open. Check the link with your host.';
+      all().forEach(drop); setRound(null); renderList();
+      setTimeout(connect, 5000);
+    } else if (m.type === 'state') {
+      connected = true; noRoom = ''; isHost = m.host; isMain = m.main; maxPlayers = m.max;
+      document.body.className = (isHost ? 'host' : 'player') + (isMain ? ' main' : '');
       $('file').multiple = isHost;
       mine.clear(); m.mine.forEach(id => mine.add(id));
       const ids = new Set(m.players.map(p => p.id));
@@ -261,6 +270,7 @@ function renderList() {
 function renderStatus() {
   const full = players.size >= maxPlayers, hasMine = mine.size > 0, left = alive().length;
   statusEl.textContent = flashText ? flashText
+    : noRoom ? noRoom
     : !connected ? 'Connecting…'
     : phase === 'over' ? `${alive()[0]?.name || 'Someone'} wins!`
     : phase !== 'setup' ? `${left} sweaters still standing.`
@@ -285,6 +295,41 @@ async function loadWinners() {
     return li;
   }));
 }
+
+/* ---------- the start page ---------- */
+// The plain link, with no game in it. Anyone can start a game here and becomes its host. The main host also sees every open game.
+function copyButton(label, text) {
+  const b = document.createElement('button');
+  b.className = 'mini'; b.textContent = label;
+  b.onclick = () => navigator.clipboard?.writeText(text).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = label; }, 1500); });
+  return b;
+}
+
+async function loadRooms() {
+  if (room || !hostKey) return;
+  const { rooms, idleMinutes } = await api('/api/rooms').catch(() => ({ rooms: null }));
+  if (!rooms) return;
+  $('openGames').hidden = false; $('noRooms').hidden = rooms.length > 0;
+  $('rooms').replaceChildren(...rooms.map(r => {
+    const li = document.createElement('li'), name = document.createElement('b'), info = document.createElement('em'), row = document.createElement('div'), go = document.createElement('a'), x = document.createElement('button');
+    name.textContent = r.name;
+    info.textContent = `${r.players} sweater${r.players === 1 ? '' : 's'} · ${r.viewers} here · ${r.playing ? 'playing' : r.idle < 1 ? 'active now' : `quiet ${r.idle} min`}`;
+    info.title = `Closes by itself after ${idleMinutes} quiet minutes`;
+    go.className = 'mini'; go.textContent = 'Open as host'; go.href = roomLink(r.name, hostKey);
+    x.className = 'mini'; x.textContent = 'Close'; x.title = 'Close this game and remove its sweaters';
+    x.onclick = () => { if (confirm(`Close the game “${r.name}” and remove its ${r.players} sweaters? Everyone in it will be disconnected.`)) api('/api/close', { name: r.name }).then(loadRooms).catch(startError); };
+    row.append(go, copyButton('Player link', roomLink(r.name)), copyButton('Host link', roomLink(r.name, r.key)), x);
+    li.append(name, info, row);
+    return li;
+  }));
+}
+const startError = err => { $('roomError').textContent = err.message; $('roomError').hidden = false; };
+$('newRoom').onsubmit = e => {
+  e.preventDefault(); $('roomError').hidden = true;
+  // straight into the new game as its host
+  api('/api/room', { name: $('roomInput').value }).then(r => { location.href = roomLink(r.name, r.key); }).catch(startError);
+};
+setInterval(() => { if (!document.hidden) loadRooms(); }, 15000);
 
 /* ---------- the yarn ball ---------- */
 function drawBall() {
@@ -386,9 +431,12 @@ $('clear').onclick = () => { if (confirm(`Remove all ${players.size} sweaters fr
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : arena.requestFullscreen?.());
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
-const joinUrl = location.origin + '/';
+const joinUrl = roomLink(room);
+$('allRooms').href = roomLink('', hostKey);
+$('roomName').textContent = room ? `Game: ${room}` : ''; $('roomName').hidden = !room;
 $('joinLink').textContent = joinUrl; $('joinLink').href = joinUrl;
 $('copy').onclick = () => navigator.clipboard?.writeText(joinUrl).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); });
 
 renderList();
-connect();
+if (room) connect();
+else { document.body.classList.add('start'); $('startPage').hidden = false; loadRooms(); }

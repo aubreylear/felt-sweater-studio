@@ -12,7 +12,23 @@
 <header>
   <h1>Last Sweater Standing</h1>
   <p>Place your sweaters, release the yarn, and hope it bounces somewhere else.</p>
+  <p id="roomName" class="chip" hidden></p>
 </header>
+<section id="startPage" hidden>
+  <h2>Spin Up A New Game</h2>
+  <p class="note">To spin up a new game, one player needs to act as the host. The host will name their game board in the field below. The host will then receive a link to share with additional players.</p>
+  <form id="newRoom">
+    <input id="roomInput" maxlength="24" placeholder="Game name, like Design Team" aria-label="Game name">
+    <button class="btn primary">Start</button>
+  </form>
+  <p id="roomError" class="note" role="alert" hidden></p>
+  <p class="note">Not a host? Use the link your host sends you.<br>Game boards will close automatically after a period of inactivity.</p>
+  <div id="openGames" hidden>
+    <h2>Open games</h2>
+    <ol id="rooms"></ol>
+    <p id="noRooms" class="note">No games are open.</p>
+  </div>
+</section>
 <main>
   <div id="arena">
     <div id="board" aria-label="Game board">
@@ -59,7 +75,8 @@
       <button id="full" class="btn">Full screen</button>
     </div>
     <p class="hint">Every sweater the yarn ball touches unravels. Need a sweater? <a href="/studio/" target="_blank" rel="noopener">Make one in Sweater Builder</a> and use “Spinning GIF”.</p>
-    <p class="hint host-only">You are the host. Players join at <a id="joinLink"></a> <button id="copy" class="mini">Copy link</button></p>
+    <p class="hint host-only">You are the host. Players join at <a id="joinLink"></a> <button id="copy" class="mini">Copy link</button><br>Bookmark this page to come back as host: its address is your host link.</p>
+    <p class="hint main-only"><a id="allRooms">← All games</a></p>
   </div>
   <aside id="panel">
     <h2>Players <span id="tally"></span></h2>
