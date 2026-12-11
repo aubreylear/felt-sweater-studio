@@ -1,4 +1,4 @@
-/* Sweater Endeavor — everything is drawn as one SVG built from the state object S. */
+/* Sweater Builder — everything is drawn as one SVG built from the state object S. */
 
 const COLORS = {
   Red: '#e8372a', Wine: '#8e1b2a', Berry: '#c2356e', Plum: '#6b2d5c', Pink: '#f19aab', Blush: '#f7cfd2',
