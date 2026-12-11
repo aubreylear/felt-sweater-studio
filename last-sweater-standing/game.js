@@ -246,7 +246,8 @@ function renderList() {
 
   const setup = phase === 'setup', full = players.size >= maxPlayers, hasMine = mine.size > 0 && !isHost;
   startBtn.disabled = setup && players.size < 2;
-  startBtn.textContent = setup ? '🧶 Release the yarn' : phase === 'over' ? 'Rematch' : 'Stop';
+  startBtn.textContent = setup ? '🧶 Release the yarn' : 'Rematch';
+  startBtn.hidden = !setup && phase !== 'over'; // nothing to press while the yarn is in action
   const blocked = !setup || (full && !hasMine);
   $('file').disabled = blocked; $('file').parentElement.classList.toggle('off', blocked); $('sample').disabled = blocked;
   $('fileLabel').textContent = isHost ? 'Add sweaters' : hasMine ? 'Replace my sweater' : 'Add my sweater';
@@ -359,7 +360,7 @@ function frame(now) {
 /* ---------- controls ---------- */
 const startRound = () => api('/api/start').catch(report);
 const openBoard = () => api('/api/setup').catch(report);
-startBtn.onclick = () => (phase === 'setup' || phase === 'over' ? startRound() : openBoard());
+startBtn.onclick = startRound;
 $('rematch').onclick = startRound;
 $('rearrange').onclick = openBoard;
 $('sample').onclick = addSample;
