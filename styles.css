@@ -107,3 +107,8 @@ h2 { margin: 0 0 9px; font-family: var(--display); font-size: 17px; font-weight:
 .namer + .actions { margin-top: 10px; }
 #printout .made { display: none; }
 @media print { .namer { display: none; } #printout .made { display: block; text-align: center; font-family: var(--display); font-size: 18px; margin: 0; } }
+.credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; padding: 4px 20px 28px; font-size: 14px; color: var(--muted); text-align: center; }
+.credit a { color: var(--accent); font-weight: 500; text-underline-offset: 2px; }
+.credit-logo { display: block; line-height: 0; }
+.credit-logo img { display: block; width: 104px; height: 52px; margin: -8px -6px; mix-blend-mode: multiply; } /* multiply drops the logo's white background */
+@media print { .credit { display: none; } }
