@@ -37,10 +37,10 @@ COLOR = re.compile(r'^(#[0-9a-fA-F]{6}|rgb\(\d{1,3} \d{1,3} \d{1,3}\))$')
 
 # Pages and scripts the server hands out; nothing else on disk is reachable.
 STATIC = {
-    '/': (HERE, 'index.html'), '/game.js': (HERE, 'game.js'), '/styles.css': (HERE, 'styles.css'),
+    '/': (HERE, 'index.html'), '/game.js': (HERE, 'game.js'), '/styles.css': (HERE, 'styles.css'), '/viget.png': (HERE, 'viget.png'),
     '/studio/': (STUDIO, 'index.html'), '/studio/app.js': (STUDIO, 'app.js'), '/studio/styles.css': (STUDIO, 'styles.css'),
 }
-MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8'}
+MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png'}
 
 lock = threading.RLock()
 players = {}        # id -> sweater; keys starting with "_" stay on the server
