@@ -412,8 +412,11 @@ ${clipped(patternSVG(R))}${clipped(yokeSVG())}${clipped(trimSVG())}${clipped(sti
 /* ---------- UI ---------- */
 const stage = document.getElementById('stage'), panel = document.getElementById('panel'), tray = document.getElementById('tray'), letterTray = document.getElementById('letters'), garlandTray = document.getElementById('garlands');
 const TRAYS = { shapeColor: SHAPES, letterColor: LETTERS, garlandColor: GARLANDS };
-let sel = null, nextId = 3, drag = null;
+// sel is the piece picked last; group holds the ids of every picked piece when there are several.
+let sel = null, group = [], nextId = 3, drag = null;
 const cur = () => list().find(s => s.id === sel);
+const selected = () => sel === null ? [] : list().filter(s => s.id === sel || group.includes(s.id));
+const select = ids => { group = ids; sel = ids.length ? ids[ids.length - 1] : null; };
 
 const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
 const label = t => `<div class="lbl">${t}</div>`;
@@ -454,33 +457,39 @@ function buildPanel() {
 
 // Selection box with remove and resize/rotate handles; lives outside .art so it never exports.
 function drawSelection() {
-  const svg = stage.querySelector('svg'), st = cur();
-  const el = st && svg.querySelector(`.stk[data-id="${st.id}"]`);
+  const svg = stage.querySelector('svg'), all = selected(), one = all.length === 1;
+  all.forEach(st => {
+  const el = svg.querySelector(`.stk[data-id="${st.id}"]`);
   if (!el) return;
   const b = el.getBBox(), k = 1 / st.s, p = 7 * k;
   const x0 = b.x - p, y0 = b.y - p, x1 = b.x + b.width + p, y1 = b.y + b.height + p;
-  svg.insertAdjacentHTML('beforeend', `<g class="ui" transform="${tf(st)}">
-<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none" stroke="#3a6cc0" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" pointer-events="none"/>
+  const box = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none" stroke="#3a6cc0" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+  if (!one) return svg.insertAdjacentHTML('beforeend', `<g class="ui" data-id="${st.id}" transform="${tf(st)}">${box}</g>`); // several picked: boxes only
+  svg.insertAdjacentHTML('beforeend', `<g class="ui" data-id="${st.id}" transform="${tf(st)}">
+${box}
 <g data-h="del" transform="translate(${x0},${y0}) scale(${k})"><title>Remove</title><circle r="11" fill="#e8372a" stroke="#fff" stroke-width="2"/><path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
 <g data-h="rs" transform="translate(${x1},${y1}) scale(${k})"><title>Drag to resize and rotate</title><circle r="11" fill="#3a6cc0" stroke="#fff" stroke-width="2"/><path d="M-4,-4 L4,4 M0.5,4 L4,4 L4,0.5 M-0.5,-4 L-4,-4 L-4,-0.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
 </g>`);
+  });
 }
 
 // One tray of add-on pieces (shapes or garlands) with its own color and controls for the selected piece.
 function trayHTML(title, set, colorKey, kind, note) {
   const wide = kind === 'wide';
-  const st = cur(), mine = st && set[st.type];
+  const picked = selected().filter(s => set[s.type]), st = picked[0], many = selected().length > 1;
+  const mine = !st ? null : many ? [`${picked.length} piece${picked.length > 1 ? 's' : ''}`] : set[st.type];
+  const shown = !st ? S[colorKey] : picked.every(s => s.c === st.c) ? st.c : null;
   return `<h2>${title}</h2><div class="tray-row"><div class="clips">` +
     Object.entries(set).map(([t, [l, art]]) =>
       `<button class="clip${kind ? ' ' + kind : ''}" data-add="${t}" title="Add ${l}" aria-label="Add ${l}"><svg viewBox="${wide ? '-150 -34 300 68' : '-40 -40 80 80'}">${art(S[colorKey])}</svg></button>`).join('') +
     '</div><div class="tray-side">' + label(mine ? 'Selected: ' + mine[0] : 'Color') +
     '<div class="swatches">' + Object.entries(COLORS).map(([n, c]) =>
-      `<button class="sw${(mine ? st.c : S[colorKey]) === c ? ' on' : ''}" style="--c:${c}" data-sc="${c}" data-ck="${colorKey}" title="${n}" aria-label="${n}"></button>`).join('') + '</div>' +
+      `<button class="sw${shown === c ? ' on' : ''}" style="--c:${c}" data-sc="${c}" data-ck="${colorKey}" title="${n}" aria-label="${n}"></button>`).join('') + '</div>' +
     (mine ? '<div class="pills" style="margin-top:10px"><button class="pill" data-act="front">Bring to front</button><button class="pill" data-act="dup">Duplicate</button><button class="pill" data-act="remove">Remove</button></div>' : '') +
     `</div></div><p class="note">${note}</p>`;
 }
 function buildTray() {
-  tray.innerHTML = trayHTML('Shapes', SHAPES, 'shapeColor', '', 'Click a shape to add it, then drag it on the sweater. Use the blue handle to resize and rotate, or the red × to remove.');
+  tray.innerHTML = trayHTML('Shapes', SHAPES, 'shapeColor', '', 'Click a shape to add it, then drag it on the sweater. Use the blue handle to resize and rotate, or the red × to remove. To move several pieces together, hold Shift and click each one, or drag a box around them.');
   letterTray.innerHTML = trayHTML('Letters', LETTERS, 'letterColor', 'letter', 'Click a letter to add it, then drag, resize and rotate it like a shape.');
   garlandTray.innerHTML = trayHTML('Garland', GARLANDS, 'garlandColor', 'wide', 'Click a garland to add it, then drag, resize and rotate it like a shape.') +
     (list().length > 1 ? `<div class="pills" style="margin-top:10px"><button class="pill" data-act="clear">Remove everything from the ${S.side}</button></div>` : '');
@@ -509,7 +518,7 @@ function undo() {
   const prev = JSON.parse(lastSnap), differs = k => JSON.stringify(prev[k]) !== JSON.stringify(S[k]);
   const f = differs('stickers'), b = differs('backStickers');
   S = { ...prev, mode: S.mode, side: b && !f ? 'back' : f && !b ? 'front' : S.side }; // show the side the undo changed
-  if (!cur()) sel = null;
+  select(selected().map(s => s.id));
   render();
 }
 
@@ -520,20 +529,20 @@ function addSticker(type, props = {}) {
   list().push(st);
   return st;
 }
-function removeSel() { S[KEY()] = list().filter(s => s.id !== sel); sel = null; render(); }
+function removeSel() { const all = selected(); S[KEY()] = list().filter(s => !all.includes(s)); select([]); render(); }
 
 const onControlClick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  const d = b.dataset, st = cur();
-  if (d.add) sel = addSticker(d.add, SHAPES[d.add] ? { c: S.shapeColor } : LETTERS[d.add] ? { c: S.letterColor, s: 1.4, x: 220 + (list().length % 5) * 40, y: 250 } : GARLANDS[d.add] ? { c: S.garlandColor, y: 170 + (list().length % 4) * 34 } : {}).id;
+  const d = b.dataset, all = selected();
+  if (d.add) select([addSticker(d.add, SHAPES[d.add] ? { c: S.shapeColor } : LETTERS[d.add] ? { c: S.letterColor, s: 1.4, x: 220 + (list().length % 5) * 40, y: 250 } : GARLANDS[d.add] ? { c: S.garlandColor, y: 170 + (list().length % 4) * 34 } : {}).id]);
   else if (d.sc) {
     S[d.ck] = d.sc;
-    if (st && TRAYS[d.ck][st.type]) st.c = d.sc; // recolor the selection only from its own tray
+    all.forEach(st => { if (TRAYS[d.ck][st.type]) st.c = d.sc; }); // recolor picked pieces only from their own tray
   }
   else if (d.act === 'remove') return removeSel();
   else if (d.act === 'clear') { S[KEY()] = []; sel = null; }
-  else if (d.act === 'front' && st) { S[KEY()] = list().filter(s => s !== st).concat(st); }
-  else if (d.act === 'dup' && st) sel = addSticker(st.type, { ...st, id: nextId++, x: st.x + 24, y: st.y + 24 }).id;
+  else if (d.act === 'front' && all.length) { S[KEY()] = list().filter(s => !all.includes(s)).concat(all); }
+  else if (d.act === 'dup' && all.length) select(all.map(st => addSticker(st.type, { ...st, id: nextId++, x: st.x + 24, y: st.y + 24 }).id));
   else if (d.k) S[d.k] = d.v;
   else return;
   render();
@@ -551,19 +560,23 @@ function svgPoint(e) {
 stage.addEventListener('pointerdown', e => {
   const h = e.target.closest('[data-h]'), g = e.target.closest('.stk');
   if (h && h.dataset.h === 'del') return removeSel();
-  const [px, py] = svgPoint(e);
+  const [px, py] = svgPoint(e), more = e.shiftKey || e.metaKey || e.ctrlKey;
   if (h) {
     const st = cur();
     drag = { mode: 'rs', st, a0: Math.atan2(py - st.y, px - st.x), d0: Math.hypot(px - st.x, py - st.y) || 1, s0: st.s, r0: st.r };
   } else if (g) {
-    const changed = sel !== +g.dataset.id;
-    sel = +g.dataset.id;
-    const st = cur();
-    drag = { mode: 'move', st, dx: px - st.x, dy: py - st.y };
-    if (changed) render();
+    const id = +g.dataset.id, ids = selected().map(s => s.id), was = ids.includes(id);
+    if (more && was) { select(ids.filter(i => i !== id)); return render(); } // Shift-click a picked piece drops it
+    if (more) select([...ids, id]);
+    else if (!was) select([id]);
+    else sel = id; // dragging one of several picked pieces keeps them all
+    drag = { mode: 'move', px, py, items: selected().map(st => ({ st, x: st.x, y: st.y })) };
+    if (!was) render();
   } else {
-    if (sel !== null) { sel = null; render(); }
-    return;
+    const keep = more ? selected().map(s => s.id) : [];
+    if (!more && sel !== null) { select([]); render(); }
+    if (e.pointerType === 'touch') return; // leave finger drags on the background for scrolling
+    drag = { mode: 'box', px, py, cx: e.clientX, cy: e.clientY, keep };
   }
   stage.setPointerCapture(e.pointerId);
   e.preventDefault();
@@ -571,16 +584,41 @@ stage.addEventListener('pointerdown', e => {
 stage.addEventListener('pointermove', e => {
   if (!drag) return;
   const [px, py] = svgPoint(e), st = drag.st;
+  if (drag.mode === 'box') { // rubber band
+    const svg = stage.querySelector('svg');
+    if (!drag.el) { drag.el = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); drag.el.setAttribute('class', 'marquee'); svg.append(drag.el); }
+    Object.entries({ x: Math.min(px, drag.px), y: Math.min(py, drag.py), width: Math.abs(px - drag.px), height: Math.abs(py - drag.py) }).forEach(([k, v]) => drag.el.setAttribute(k, v));
+    return;
+  }
   if (drag.mode === 'move') {
-    st.x = Math.max(0, Math.min(W, px - drag.dx)); st.y = Math.max(0, Math.min(H, py - drag.dy));
+    // move every picked piece by the same amount, stopping when the first one reaches the edge
+    const lim = (d, k, max) => Math.max(...drag.items.map(i => -i[k]), Math.min(d, ...drag.items.map(i => max - i[k])));
+    const dx = lim(px - drag.px, 'x', W), dy = lim(py - drag.py, 'y', H);
+    drag.items.forEach(i => { i.st.x = i.x + dx; i.st.y = i.y + dy; });
   } else {
     st.s = Math.max(.2, Math.min(3, drag.s0 * Math.hypot(px - st.x, py - st.y) / drag.d0));
     st.r = drag.r0 + (Math.atan2(py - st.y, px - st.x) - drag.a0) * 180 / Math.PI;
   }
-  stage.querySelectorAll(`.stk[data-id="${st.id}"], .ui`).forEach(n => n.setAttribute('transform', tf(st)));
-  stage.querySelector(`.stk[data-id="${st.id}"]`).parentNode.setAttribute('clip-path', `url(#z${homeOf(st)})`);
+  (drag.items ? drag.items.map(i => i.st) : [st]).forEach(st => {
+    stage.querySelectorAll(`.stk[data-id="${st.id}"], .ui[data-id="${st.id}"]`).forEach(n => n.setAttribute('transform', tf(st)));
+    stage.querySelector(`.stk[data-id="${st.id}"]`).parentNode.setAttribute('clip-path', `url(#z${homeOf(st)})`);
+  });
 });
-const endDrag = () => { if (drag) { drag = null; render(false); } };
+const endDrag = e => {
+  if (!drag) return;
+  if (drag.mode === 'box') {
+    const d = drag; drag = null;
+    if (!d.el) return; // a plain click on the background
+    const x0 = Math.min(d.cx, e.clientX), x1 = Math.max(d.cx, e.clientX), y0 = Math.min(d.cy, e.clientY), y1 = Math.max(d.cy, e.clientY);
+    const hit = list().filter(st => { // anything the box touches, measured where the piece shows on the sweater
+      const n = stage.querySelector(`.stk[data-id="${st.id}"]`), r = n && n.getBoundingClientRect(), c = stage.getBoundingClientRect();
+      return r && Math.max(r.left, c.left) < x1 && Math.min(r.right, c.right) > x0 && Math.max(r.top, c.top) < y1 && Math.min(r.bottom, c.bottom) > y0;
+    }).map(st => st.id);
+    select([...new Set([...d.keep, ...hit])]);
+    return render();
+  }
+  drag = null; render(false);
+};
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 
@@ -781,6 +819,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.mode
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; // typing a name
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && list().length) { e.preventDefault(); select(list().map(s => s.id)); return render(); }
   if (e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return;
   if (e.key === 'r') randomize();
   else if (e.key === 'f') flip();
