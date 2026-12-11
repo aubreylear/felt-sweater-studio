@@ -105,7 +105,9 @@ a { color: var(--accent); }
 body:not(.main) .main-only { display: none; }
 .chip[hidden] { display: none; }
 .chip { display: inline-block; margin-top: 8px; padding: 2px 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13px; font-weight: 500; color: var(--ink); }
-body.start main { display: none; }
+body.start main, body.start #hints { display: none; }
+#hints { padding: 0 20px 20px; margin-top: -16px; }
+body:not(.start) .start-only { display: none; }
 #startPage { max-width: 560px; margin: 14px auto 28px; padding: 18px 22px; background: var(--card); border: 2px solid var(--line); border-radius: 18px; }
 #startPage h2 { margin: 0 0 4px; font-family: var(--display); font-size: 20px; font-weight: 400; letter-spacing: .6px; color: var(--accent); }
 #startPage .note { margin: 0 0 14px; }

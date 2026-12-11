@@ -12,6 +12,7 @@
 <header>
   <h1>Last Sweater Standing</h1>
   <p>Place your sweaters, release the yarn, and hope it bounces somewhere else.</p>
+  <p class="start-only">Every sweater the yarn ball touches unravels. Need a sweater? <a href="/studio/" target="_blank" rel="noopener">Make one in Sweater Builder</a> and use “Spinning GIF”.</p>
   <p id="roomName" class="chip" hidden></p>
 </header>
 <section id="startPage" hidden>
@@ -74,9 +75,6 @@
       <button id="clear" class="btn host-only" title="Remove every sweater and start with an empty board">Clear the board</button>
       <button id="full" class="btn">Full screen</button>
     </div>
-    <p class="hint">Every sweater the yarn ball touches unravels. Need a sweater? <a href="/studio/" target="_blank" rel="noopener">Make one in Sweater Builder</a> and use “Spinning GIF”.</p>
-    <p class="hint host-only">You are the host. Players join at <a id="joinLink"></a> <button id="copy" class="mini">Copy link</button><br>Bookmark this page to come back as host: its address is your host link.</p>
-    <p class="hint main-only"><a id="allRooms">← All games</a></p>
   </div>
   <aside id="panel">
     <h2>Players <span id="tally"></span></h2>
@@ -90,6 +88,11 @@
     </div>
   </aside>
 </main>
+<div id="hints">
+  <p class="hint">Every sweater the yarn ball touches unravels. Need a sweater? <a href="/studio/" target="_blank" rel="noopener">Make one in Sweater Builder</a> and use “Spinning GIF”.</p>
+  <p class="hint host-only">You are the host. Players join at <a id="joinLink"></a> <button id="copy" class="mini">Copy link</button><br>Bookmark this page to come back as host: its address is your host link.</p>
+  <p class="hint main-only"><a id="allRooms">← All games</a></p>
+</div>
 <footer>
   <span>Built by <a href="https://www.viget.com/about/team/alear" target="_blank" rel="noopener">Aubrey Lear</a>, Director of Employee Engagement at <a href="https://www.viget.com" target="_blank" rel="noopener">Viget</a></span>
   <a class="logo" href="https://www.viget.com" target="_blank" rel="noopener" aria-label="Viget"><img src="viget.png" alt="Viget" width="50" height="18"></a>
