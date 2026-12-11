@@ -1,12 +1,12 @@
 # Last Sweater Standing
 
-A party game for up to 60 players. Everyone opens the same link, adds their sweater GIF from Sweater Endeavor and drags it to a spot on the shared board. The host releases a ball of yarn that bounces around like a screensaver logo and unravels every sweater it touches. The last sweater standing wins.
+A party game for up to 60 players. Everyone opens the same link, adds their sweater GIF from Sweater Builder and drags it to a spot on the shared board. The host releases a ball of yarn that bounces around like a screensaver logo and unravels every sweater it touches. The last sweater standing wins.
 
 ## How it works
 
 - `server.py` is the whole server: plain Python 3, no packages to install. It serves the page, keeps the shared board, and works out each round so every browser shows the same one.
 - `index.html`, `styles.css` and `game.js` are the page.
-- The sweater studio is served alongside at `/studio/`.
+- Sweater Builder is served alongside at `/studio/`.
 - The board lives in memory. Restarting the server clears it.
 
 ## Run it on your computer
@@ -29,4 +29,4 @@ On Render's free plan the server sleeps when nobody is using it, so open the lin
 ## Who can do what
 
 - **Players** add one sweater each (uploading again swaps the picture), name it, drag it and remove it, until the round starts.
-- **The host** starts and stops rounds, can add extra sweaters, and can move, rename or remove anyone's.
+- **The host** starts and stops rounds, can add extra sweaters (including plain sample ones), and can move, rename or remove anyone's.

@@ -162,7 +162,9 @@ async function addFiles(files, at) {
   }
 }
 
+// Stand-in sweaters are for the host only (testing, or filling in for someone without a GIF).
 function addSample() {
+  if (!isHost) return;
   if (phase !== 'setup') return flash('A round is in progress. Wait for the host to open the board again.');
   const color = SAMPLE_COLORS[Math.floor(rand(0, SAMPLE_COLORS.length))];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="450" height="390" viewBox="0 0 450 390"><path d="M150 50Q225 95 300 50L345 70 430 215 375 250 335 185V345H115V185L75 250 20 215 105 70Z" fill="${color}" stroke="#1f2a44" stroke-width="6" stroke-linejoin="round"/><path d="M115 150H335M115 182H335" stroke="#fffdf8" stroke-width="10" stroke-dasharray="14 10"/><path d="M118 325H332" stroke="#1f2a44" stroke-opacity=".3" stroke-width="28"/></svg>`;
@@ -251,7 +253,6 @@ function renderList() {
   const blocked = !setup || (full && !hasMine);
   $('file').disabled = blocked; $('file').parentElement.classList.toggle('off', blocked); $('sample').disabled = blocked;
   $('fileLabel').textContent = isHost ? 'Add sweaters' : hasMine ? 'Replace my sweater' : 'Add my sweater';
-  $('sample').textContent = isHost ? 'Add a sample sweater' : 'Use a sample sweater';
   renderStatus();
 }
 
