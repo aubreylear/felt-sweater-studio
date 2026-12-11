@@ -1,0 +1,13 @@
+# Render blueprint for Last Sweater Standing (the shared-board game in last-sweater-standing/).
+# In Render: New > Blueprint > pick this repository. The server needs no packages, so there is nothing to build.
+services:
+  - type: web
+    name: last-sweater-standing
+    runtime: python
+    plan: free
+    buildCommand: "true"
+    startCommand: python last-sweater-standing/server.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOST_KEY # the host's password; find its value under Environment in the Render dashboard
+        generateValue: true

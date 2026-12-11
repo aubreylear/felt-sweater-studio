@@ -263,14 +263,14 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/sweater':
             if length > MAX_UPLOAD:
                 return self.fail(413, 'That picture is too big (4 MB at most).')
-            return self.sweater(token, parse_qs(url.query), self.rfile.read(length))
+            return self.do_sweater(token, parse_qs(url.query), self.rfile.read(length))
         if length > 4096:
             return self.fail(413, 'Too much')
         try:
             body = json.loads(self.rfile.read(length) or b'{}')
         except ValueError:
             return self.fail(400, 'Bad request')
-        action = {'/api/move': self.move, '/api/name': self.name, '/api/remove': self.remove, '/api/start': self.start, '/api/setup': self.setup}.get(url.path)
+        action = {'/api/move': self.do_move, '/api/name': self.do_name, '/api/remove': self.do_remove, '/api/start': self.do_start, '/api/setup': self.do_setup}.get(url.path)
         if not action:
             return self.fail(404, 'Not found')
         action(token, body)
@@ -292,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             return p
         return None
 
-    def sweater(self, token, query, data):
+    def do_sweater(self, token, query, data):
         get = lambda k: (query.get(k) or [''])[0]
         ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
         if ctype not in IMAGE_TYPES or not data:
@@ -324,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             broadcast({'type': 'player', 'p': out})
         self.reply(200, {'player': out})
 
-    def move(self, token, body):
+    def do_move(self, token, body):
         with lock:
             p = self.editable(token, body)
             if not p:
@@ -333,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
             broadcast({'type': 'move', 'id': p['id'], 'x': p['x'], 'y': p['y']})
         self.reply(200, {})
 
-    def name(self, token, body):
+    def do_name(self, token, body):
         with lock:
             p = self.editable(token, body)
             if not p:
@@ -342,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
             broadcast({'type': 'player', 'p': public(p)})
         self.reply(200, {})
 
-    def remove(self, token, body):
+    def do_remove(self, token, body):
         with lock:
             p = self.editable(token, body)
             if not p:
@@ -355,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
             broadcast({'type': 'remove', 'id': p['id']})
         self.reply(200, {})
 
-    def start(self, token, body):
+    def do_start(self, token, body):
         if not self.is_host():
             return self.fail(403, 'Only the host can release the yarn.')
         with lock:
@@ -377,7 +377,7 @@ class Handler(BaseHTTPRequestHandler):
             broadcast({'type': 'round', 'round': rnd})
         self.reply(200, {})
 
-    def setup(self, token, body):
+    def do_setup(self, token, body):
         if not self.is_host():
             return self.fail(403, 'Only the host can do that.')
         with lock:
