@@ -36,6 +36,7 @@ const SHAPES = {
   flake: ['Snowflake', c => poly(flakePts(), c)],
   reindeer: ['Reindeer', c => `<path d="M-27,-5 L-20,-1 L2,-1 L9,-15 L10,-19 L8,-26 L2,-30 L3,-33 L9,-30 L10,-37 L13,-37 L13,-30 L19,-34 L20,-31 L14,-26 L14,-19 L20,-19 L27,-14 L27,-10 L16,-8 L13,5 L11,13 L11,34 L6,34 L6,14 L-14,14 L-14,34 L-19,34 L-19,14 L-22,11 L-22,3 Z" fill="${c}"/>`],
   menorah: ['Menorah', c => menorahArt(c)],
+  dots: ['Viget dots', c => `<circle cx="-10.4" cy="6.5" r="21.5" fill="${c}"/><circle cx="20.6" cy="-16.7" r="11.3" fill="${c}"/>`],
   bulb: ['Light bulb', c => rect(-9, -36, 18, 16, c) + `<path d="M-9,-22 C-27,-10 -23,26 0,36 C23,26 27,-10 9,-22 Z" fill="${c}"/>`],
 };
 // Six-armed snowflake as one outline, so it cuts and colors as a single piece.
